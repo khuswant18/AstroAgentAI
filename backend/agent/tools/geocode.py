@@ -15,8 +15,21 @@ def geocode_place(place: str) -> dict:
     Returns:
         A dict with lat, lon, timezone (IANA), and display_name.
     """
-    geolocator = Nominatim(user_agent="astroagent", timeout=10)
-    location = geolocator.geocode(place)
+    # First try Nominatim with a better user-agent
+    try:
+        geolocator = Nominatim(user_agent="astroagent_api_service@example.com", timeout=10)
+        location = geolocator.geocode(place)
+    except Exception:
+        location = None
+
+    # Fallback to Photon if Nominatim fails or returns None
+    if location is None:
+        try:
+            from geopy.geocoders import Photon
+            photon_geolocator = Photon(user_agent="astroagent_api_service")
+            location = photon_geolocator.geocode(place)
+        except Exception:
+            pass
 
     if location is None:
         raise ValueError(
