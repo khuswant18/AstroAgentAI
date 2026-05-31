@@ -78,7 +78,7 @@ async def _stream_agent(request: ChatRequest) -> AsyncGenerator[dict, None]:
 
     config = {
         "configurable": {"thread_id": session_id},
-        "recursion_limit": 6,
+        "recursion_limit": 25,
     }
 
     try:
