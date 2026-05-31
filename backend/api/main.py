@@ -72,12 +72,11 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS middleware — configured for frontend access
-frontend_origin = os.getenv("FRONTEND_ORIGIN", "https://astro-agent-ai.vercel.app")
+# CORS middleware — extremely permissive for portfolio deployment
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[frontend_origin, "https://astro-agent-ai.vercel.app", "http://localhost:5173"] if frontend_origin != "*" else ["*"],
-    allow_credentials=True,
+    allow_origins=["*"],
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
     expose_headers=["*"],
