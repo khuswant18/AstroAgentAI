@@ -1,4 +1,4 @@
-# AstroAgent — Aradhana 🌟
+# AstroAgent — Aradhana
 
 **AstroAgent** is a production-grade, agentic AI astrology companion named **Aradhana**. It computes real natal birth charts and daily transits using ephemeris data, performs RAG over curated astrological knowledge, and streams thoughtful, warm astrological guidance through a beautiful chat interface.
 
