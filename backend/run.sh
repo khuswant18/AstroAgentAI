@@ -13,5 +13,6 @@ if [ ! -f "chroma_initialized.flag" ]; then
 fi
 
 # Start the API server
-echo "Starting AstroAgent API on port 8000..."
-python3 -m uvicorn api.main:app --reload --port 8000
+PORT="${PORT:-8000}"
+echo "Starting AstroAgent API on port $PORT..."
+python3 -m uvicorn api.main:app --host 0.0.0.0 --port "$PORT"
