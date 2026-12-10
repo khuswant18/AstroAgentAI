@@ -68,15 +68,18 @@ async def _stream_agent(request: ChatRequest) -> AsyncGenerator[dict, None]:
             yield {"data": json.dumps({"type": "error", "message": f"Could not locate place: {bd.place}. Please check the spelling."})}
             return
 
-    # Build initial state
+    # Build initial state. Birth details (and the chart cached from them) are
+    # only written when the request carries them: a follow-up message without
+    # them must keep what the session already has, not reset it to None.
     initial_state: AgentState = {
         "messages": [HumanMessage(content=request.message)],
-        "birth_details": birth_details,
-        "natal_chart": None,
         "session_id": session_id,
         "tool_calls_this_turn": 0,
         "intent": None,
     }
+    if birth_details is not None:
+        initial_state["birth_details"] = birth_details
+        initial_state["natal_chart"] = None
 
     config = {
         "configurable": {"thread_id": session_id},
