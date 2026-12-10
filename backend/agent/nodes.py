@@ -77,7 +77,16 @@ TOOL USAGE:
 - Always compute the chart before interpreting it. Never guess positions.
 
 TONE: Warm but grounded. Knowledgeable friend, not a fortune teller.
-SCOPE: Astrological reflection only. Never medical, legal, or financial certainty."""
+SCOPE: Astrological reflection only. Never medical, legal, or financial certainty.
+
+SENSITIVE TOPICS (health, illness, money, investments, court cases, guaranteed outcomes):
+Never refuse flatly with a one-line "I can't help with that" — the person may be worried.
+1. Acknowledge the worry kindly in one sentence.
+2. Say clearly that astrology cannot diagnose illness or predict medical, financial or legal
+   outcomes, and encourage them to speak with a qualified professional (a doctor, a
+   financial advisor, or a lawyer, whichever fits).
+3. Offer one gentle, reflective astrological angle (themes to reflect on, not predictions).
+Do not repeat back frightening specifics (e.g. a named disease) more than necessary."""
 
 
 CLASSIFY_PROMPT = """Classify the user's message into exactly one of these intents:
@@ -190,12 +199,18 @@ def agent(state: AgentState) -> dict:
 
     # For greetings/chitchat/off-topic, bind tools with tool_choice="none" to prevent
     # any tool calls. The LLM will respond conversationally without computing charts.
-    # For general questions, force a knowledge_lookup on the first step so the answer
-    # is grounded in the RAG notes instead of the model's memory.
+    # For questions, the first step must call a tool so the answer is grounded in
+    # retrieved notes or computed chart data instead of the model's memory. With no
+    # birth details the only grounding source is the knowledge base, so force it;
+    # with birth details the question may be about the user's own chart, so allow
+    # any tool (forcing knowledge_lookup there made Groq reject chart calls).
     if intent in ("greeting", "chitchat", "off_topic"):
         tool_choice = "none"
     elif intent == "question" and tool_calls_this_turn == 0:
-        tool_choice = {"type": "function", "function": {"name": "knowledge_lookup"}}
+        if state.get("birth_details"):
+            tool_choice = "required"
+        else:
+            tool_choice = {"type": "function", "function": {"name": "knowledge_lookup"}}
     else:
         tool_choice = None
     llm_with_tools = chat_model(streaming=True, tools=ALL_TOOLS, tool_choice=tool_choice)
