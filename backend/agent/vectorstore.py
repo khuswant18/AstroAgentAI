@@ -10,16 +10,21 @@ that did not keep build output), it is filled from data/astrology_notes on the
 spot, which takes a few seconds.
 """
 
+from __future__ import annotations
+
 import glob
 import logging
 import os
-from functools import lru_cache
+import threading
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-import chromadb
-from langchain_chroma import Chroma
-from langchain_huggingface import HuggingFaceEmbeddings
-from langchain_text_splitters import RecursiveCharacterTextSplitter
+# chromadb, langchain_chroma, langchain_huggingface and langchain_text_splitters
+# pull in torch/sentence-transformers (~7 s locally, minutes on a small cloud
+# CPU). They are imported inside the functions below so the API can import,
+# bind its port and pass the host's health check before they load.
+if TYPE_CHECKING:
+    from langchain_chroma import Chroma
 
 logger = logging.getLogger("astroagent.vectorstore")
 
@@ -52,6 +57,8 @@ def persist_dir() -> Path:
 
 
 def _load_chunks() -> tuple[list[str], list[dict], list[str]]:
+    from langchain_text_splitters import RecursiveCharacterTextSplitter
+
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=CHUNK_SIZE,
         chunk_overlap=CHUNK_OVERLAP,
@@ -75,6 +82,10 @@ def ingest_into(store: Chroma) -> int:
     if not texts:
         raise FileNotFoundError(f"No .txt knowledge files found in {DATA_DIR}")
     store.add_texts(texts=texts, metadatas=metadatas, ids=ids)
+    # Drop chunks that are no longer produced (old random-id ingests, edited notes).
+    stale = set(store._collection.get(include=[])["ids"]) - set(ids)
+    if stale:
+        store.delete(ids=list(stale))
     return len(texts)
 
 
@@ -82,9 +93,30 @@ def collection_count(store: Chroma) -> int:
     return store._collection.count()
 
 
-@lru_cache(maxsize=1)
+_store: Chroma | None = None
+_store_lock = threading.Lock()
+
+
 def get_vector_store() -> Chroma:
-    """Open the store once per process, filling it first if it is empty."""
+    """Open the store once per process, filling it first if it is empty.
+
+    Locked so the startup warm-up and an early request don't each load a copy
+    of the embedding model (two copies don't fit in a 512 MB instance).
+    """
+    global _store
+    if _store is not None:
+        return _store
+    with _store_lock:
+        if _store is None:
+            _store = _open_store()
+    return _store
+
+
+def _open_store() -> Chroma:
+    import chromadb
+    from langchain_chroma import Chroma
+    from langchain_huggingface import HuggingFaceEmbeddings
+
     path = persist_dir()
     store = Chroma(
         client=chromadb.PersistentClient(path=str(path)),

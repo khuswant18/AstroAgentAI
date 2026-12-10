@@ -36,17 +36,22 @@ from agent.graph import build_graph
 from agent.vectorstore import get_vector_store
 import api.routes as routes
 
+def _warm_knowledge_base() -> None:
+    try:
+        get_vector_store()
+    except Exception:
+        logger.exception("Knowledge base failed to load; knowledge_lookup will retry on first use")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifespan — connect to ChromaDB and initialize checkpointer."""
     logger.info("AstroAgent starting up...")
 
-    # Open the knowledge base now (filling it if empty) so the first
-    # knowledge question doesn't pay for loading the embedding model.
-    try:
-        await asyncio.to_thread(get_vector_store)
-    except Exception:
-        logger.exception("Knowledge base failed to load; knowledge_lookup will retry on first use")
+    # Load the knowledge base in the background: uvicorn only binds the port
+    # after startup returns, and loading torch + the embedding model can take
+    # minutes on a small cloud CPU, longer than the host's port-scan timeout.
+    warmup = asyncio.create_task(asyncio.to_thread(_warm_knowledge_base))
 
     # Initialize checkpointer and compile graph
     db_url = os.getenv("DATABASE_URL", "sqlite+aiosqlite:///./astroagent.db")
@@ -59,6 +64,7 @@ async def lifespan(app: FastAPI):
 
     logger.info("AstroAgent ready.")
     yield
+    warmup.cancel()
     await conn.close()
     logger.info("AstroAgent shutting down.")
 
