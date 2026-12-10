@@ -12,6 +12,7 @@ export function useChat() {
     isStreaming,
     addMessage,
     appendToken,
+    setContent,
     attachToolEvent,
     setStreaming,
   } = useStore();
@@ -201,12 +202,19 @@ export function useChat() {
           );
           break;
 
+        case "final":
+          // The checked final answer. It replaces the streamed text, so replies
+          // that were not streamed (fixed replies, birth-details prompt) appear,
+          // and a safety rewrite replaces the original draft.
+          if (event.content) setContent(assistantMsgId, event.content);
+          break;
+
         case "done":
           // Stream complete — handled by the while loop exiting
           break;
       }
     },
-    [appendToken, attachToolEvent]
+    [appendToken, setContent, attachToolEvent]
   );
 
   const cancelStream = useCallback(() => {

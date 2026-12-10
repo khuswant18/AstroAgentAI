@@ -11,6 +11,7 @@ interface AppState {
   // ─── Actions ────────────────────────────────────────────────────────
   addMessage: (msg: Message) => void;
   appendToken: (messageId: string, token: string) => void;
+  setContent: (messageId: string, content: string) => void;
   attachToolEvent: (messageId: string, event: ToolEvent) => void;
   setBirthDetails: (details: BirthDetails) => void;
   clearBirthDetails: () => void;
@@ -52,6 +53,13 @@ export const useStore = create<AppState>((set, get) => ({
     set((state) => ({
       messages: state.messages.map((m) =>
         m.id === messageId ? { ...m, content: m.content + token } : m
+      ),
+    })),
+
+  setContent: (messageId, content) =>
+    set((state) => ({
+      messages: state.messages.map((m) =>
+        m.id === messageId ? { ...m, content } : m
       ),
     })),
 

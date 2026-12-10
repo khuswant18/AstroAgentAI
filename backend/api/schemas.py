@@ -37,3 +37,5 @@ class HistoryMessage(BaseModel):
 class HealthResponse(BaseModel):
     """Health check response."""
     status: str = "ok"
+    model: Optional[str] = None
+    version: Optional[str] = None

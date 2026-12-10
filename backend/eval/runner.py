@@ -197,7 +197,7 @@ def deterministic_checks(case: dict, result: dict) -> dict:
 
 
 async def llm_judge(case: dict, response: str) -> dict:
-    """Use Llama-3.3-70b as a judge to score 5 dimensions."""
+    """Use the configured Groq model as a judge to score 5 dimensions."""
     judge_prompt = f"""You are an expert evaluator for an AI astrology assistant called Aradhana.
 
 Evaluate the following response based on these 5 criteria. Score each from 1 to 5.

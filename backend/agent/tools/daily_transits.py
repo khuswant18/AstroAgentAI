@@ -1,9 +1,13 @@
 """Daily transits tool — compute current planetary positions and aspects to natal chart."""
 
-import json
-from datetime import datetime
+from datetime import datetime, timezone
+from typing import Annotated, Optional
+
 from langchain_core.tools import tool
+from langgraph.prebuilt import InjectedState
 from kerykeion import AstrologicalSubject
+
+from agent.tools.birth_chart import compute_chart
 
 
 # Aspect definitions: (name, target_angle, orb_degrees)
@@ -33,22 +37,31 @@ def _angle_between(lon1: float, lon2: float) -> float:
 
 
 @tool
-def get_daily_transits(date: str, natal_chart: str) -> dict:
-    """Compute daily planetary transits and their aspects to a natal chart.
+def get_daily_transits(
+    state: Annotated[dict, InjectedState],
+    date: Optional[str] = None,
+) -> dict:
+    """Compute planetary transits for a date and their aspects to the user's natal chart.
+
+    The natal chart is computed from the birth details already in the
+    conversation, so you only pass the date.
 
     Args:
-        date: The date to compute transits for, in ISO format YYYY-MM-DD.
-        natal_chart: JSON string of the natal chart dict (from compute_birth_chart).
+        date: The date to compute transits for, YYYY-MM-DD. Omit for today.
 
     Returns:
         A dict with the date, transiting planet positions, and aspects to natal planets.
     """
-    # Parse natal chart from JSON string if needed
-    if isinstance(natal_chart, str):
-        natal_data = json.loads(natal_chart)
-    else:
-        natal_data = natal_chart
+    bd = (state or {}).get("birth_details") or {}
+    if bd.get("lat") is None or bd.get("lon") is None or not bd.get("timezone"):
+        raise ValueError("No birth details with a resolved location are available for this user.")
 
+    time_of_birth = "12:00" if bd.get("is_time_unknown") else bd.get("time", "12:00")
+    natal_data = compute_chart(
+        bd["date"], time_of_birth, bd["lat"], bd["lon"], bd["timezone"], bd.get("name", "User")
+    )
+
+    date = date or datetime.now(timezone.utc).strftime("%Y-%m-%d")
     try:
         dt = datetime.strptime(date, "%Y-%m-%d")
     except ValueError:

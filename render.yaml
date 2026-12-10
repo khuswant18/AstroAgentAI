@@ -16,7 +16,9 @@ services:
       - key: CHROMA_DATABASE
         sync: false
       - key: GROQ_MODEL
-        value: llama-3.3-70b-versatile
+        value: openai/gpt-oss-120b
+      - key: GROQ_FALLBACK_MODEL
+        value: openai/gpt-oss-20b
       - key: FRONTEND_ORIGIN
         value: https://astro-agent-ai.vercel.app
       - key: DATABASE_URL

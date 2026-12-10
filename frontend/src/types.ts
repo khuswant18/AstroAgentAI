@@ -23,7 +23,7 @@ export interface BirthDetails {
 }
 
 export interface SSEEvent {
-  type: "token" | "tool_start" | "tool_end" | "done" | "error";
+  type: "token" | "tool_start" | "tool_end" | "final" | "done" | "error";
   content?: string;
   tool?: string;
   input?: Record<string, unknown>;

@@ -1,12 +1,14 @@
 """Birth chart computation tool using kerykeion."""
 
-from datetime import datetime
+from datetime import datetime, timezone as _tz
+
 from langchain_core.tools import tool
 from kerykeion import AstrologicalSubject
 
+timezone_utc = _tz.utc
 
-@tool
-def compute_birth_chart(
+
+def compute_chart(
     date: str,
     time: str,
     lat: float,
@@ -14,19 +16,7 @@ def compute_birth_chart(
     timezone: str,
     name: str = "User",
 ) -> dict:
-    """Compute a natal birth chart for the given birth details.
-
-    Args:
-        date: Birth date in ISO format YYYY-MM-DD.
-        time: Birth time in 24h format HH:MM.
-        lat: Latitude of birth place.
-        lon: Longitude of birth place.
-        timezone: IANA timezone string, e.g. "Asia/Kolkata".
-        name: Name of the person (optional, defaults to "User").
-
-    Returns:
-        A dict containing planets, houses, ascendant, and computation timestamp.
-    """
+    """Compute a natal chart. Plain function so other tools can reuse it."""
     # Coerce coordinates — LLM occasionally passes strings
     try:
         lat = float(lat)
@@ -101,5 +91,30 @@ def compute_birth_chart(
         "planets": planets,
         "houses": houses,
         "ascendant": ascendant,
-        "computed_at_utc": datetime.utcnow().isoformat(),
+        "computed_at_utc": datetime.now(timezone_utc).isoformat(),
     }
+
+
+@tool
+def compute_birth_chart(
+    date: str,
+    time: str,
+    lat: float,
+    lon: float,
+    timezone: str,
+    name: str = "User",
+) -> dict:
+    """Compute a natal birth chart for the given birth details.
+
+    Args:
+        date: Birth date in ISO format YYYY-MM-DD.
+        time: Birth time in 24h format HH:MM.
+        lat: Latitude of birth place.
+        lon: Longitude of birth place.
+        timezone: IANA timezone string, e.g. "Asia/Kolkata".
+        name: Name of the person (optional, defaults to "User").
+
+    Returns:
+        A dict containing planets, houses, ascendant, and computation timestamp.
+    """
+    return compute_chart(date, time, lat, lon, timezone, name)

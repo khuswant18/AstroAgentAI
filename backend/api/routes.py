@@ -2,6 +2,7 @@
 
 import json
 import logging
+import os
 from datetime import datetime, timezone
 from typing import AsyncGenerator
 
@@ -15,6 +16,7 @@ from langchain_core.messages import HumanMessage, AIMessage, ToolMessage
 from api.schemas import ChatRequest, HealthResponse, SessionInfo, HistoryMessage
 from agent.state import AgentState
 from agent.tools.geocode import geocode_place
+from agent.llm import model_name
 
 logger = logging.getLogger("astroagent")
 router = APIRouter()
@@ -117,6 +119,16 @@ async def _stream_agent(request: ChatRequest) -> AsyncGenerator[dict, None]:
                     tool_output = tool_output[:2000] + "... (truncated)"
                 yield {"data": json.dumps({"type": "tool_end", "tool": tool_name, "output": tool_output})}
 
+        # Send the checked final answer. Some replies are never streamed as
+        # tokens (the birth-details prompt, the fixed injection reply), and the
+        # safety check may have rewritten the streamed draft; the client
+        # replaces what it showed with this text.
+        final_state = await graph.aget_state(config)
+        for msg in reversed(final_state.values.get("messages", [])):
+            if isinstance(msg, AIMessage) and msg.content and not msg.tool_calls:
+                yield {"data": json.dumps({"type": "final", "content": msg.content})}
+                break
+
         yield {"data": json.dumps({"type": "done", "session_id": session_id})}
 
     except Exception as e:
@@ -198,5 +210,6 @@ async def list_sessions():
 
 @router.get("/health")
 async def health():
-    """Health check endpoint."""
-    return HealthResponse(status="ok")
+    """Health check endpoint: also reports the configured model and deployed commit."""
+    commit = os.getenv("RENDER_GIT_COMMIT", "")
+    return HealthResponse(status="ok", model=model_name(), version=commit[:7] or None)

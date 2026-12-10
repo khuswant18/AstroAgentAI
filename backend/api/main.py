@@ -13,7 +13,6 @@ load_dotenv()
 # Verify required env vars
 REQUIRED_ENV_VARS = [
     "GROQ_API_KEY",
-    "GROQ_MODEL",
     "FRONTEND_ORIGIN",
     "DATABASE_URL",
 ]

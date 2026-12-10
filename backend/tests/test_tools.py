@@ -85,23 +85,14 @@ class TestDailyTransits:
     """Tests for the get_daily_transits tool."""
 
     def test_transits_with_natal(self):
-        from agent.tools.birth_chart import compute_birth_chart
         from agent.tools.daily_transits import get_daily_transits
 
-        # First compute a natal chart
-        natal = compute_birth_chart.invoke({
-            "date": "1990-06-15",
-            "time": "08:30",
-            "lat": 28.6139,
-            "lon": 77.209,
-            "timezone": "Asia/Kolkata",
-        })
-
-        # Then compute transits
-        result = get_daily_transits.invoke({
-            "date": "2026-05-27",
-            "natal_chart": json.dumps(natal),
-        })
+        # The natal chart is computed from the birth details in agent state
+        state = {"birth_details": {
+            "name": "Test", "date": "1990-06-15", "time": "08:30",
+            "lat": 28.6139, "lon": 77.209, "timezone": "Asia/Kolkata",
+        }}
+        result = get_daily_transits.invoke({"date": "2026-05-27", "state": state})
 
         assert "date" in result
         assert "transiting_planets" in result

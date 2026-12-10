@@ -58,3 +58,5 @@ chroma_db/
 .render/
 backend/eval/results/*.csv
 *.flag
+*.db-shm
+*.db-wal

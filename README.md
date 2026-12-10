@@ -2,7 +2,7 @@
 
 **AstroAgent** is a production-grade, agentic AI astrology companion named **Aradhana**. It computes real natal birth charts and daily transits using ephemeris data, performs RAG over curated astrological knowledge, and streams thoughtful, warm astrological guidance through a beautiful chat interface.
 
-Built with LangGraph (agent orchestration), FastAPI (streaming API), ChromaDB (RAG), Groq (Llama-3.3-70b), SQLite (persistence) and React + TypeScript + Tailwind (frontend).
+Built with LangGraph (agent orchestration), FastAPI (streaming API), ChromaDB (RAG), Groq (gpt-oss-120b with gpt-oss-20b fallback), SQLite (persistence) and React + TypeScript + Tailwind (frontend).
 
 ---
 
@@ -56,7 +56,7 @@ graph TD
 
 1. **classify_intent** — LLM classifies the user message as `chart`, `transit`, `question`, `greeting`, `chitchat`, `injection`, or `other`.
 2. **ensure_birth_details** — If chart/transit intent and no birth data, asks user for details. Skips for casual/injection intents.
-3. **agent** — Main ReAct reasoning node with Groq's Llama-3.3-70b-versatile. Handled injection natively via system prompt.
+3. **agent** — Main ReAct reasoning node with Groq (gpt-oss-120b, falling back to gpt-oss-20b). Handled injection natively via system prompt.
 4. **tools** — Executes geocoding, chart computation, transit calculation, or knowledge RAG. (Max 6 calls per turn).
 5. **safety_check** — Scans for certainty language, medical/financial/legal advice, and transit fearmongering; rewrites if needed.
 6. **format_response** — Ensures Aradhana's warm, reflective tone and deduplicates "dear one".
@@ -167,7 +167,8 @@ astroagent/
 | Variable | Description | Default |
 |---|---|---|
 | `GROQ_API_KEY` | Groq API key | Required |
-| `GROQ_MODEL` | Groq Model name | `llama-3.3-70b-versatile` |
+| `GROQ_MODEL` | Groq model id | `openai/gpt-oss-120b` |
+| `GROQ_FALLBACK_MODEL` | Model used when the primary errors or is rate-limited | `openai/gpt-oss-20b` |
 | `DATABASE_URL` | SQLite connection string | `sqlite+aiosqlite:///./astroagent.db` |
 | `FRONTEND_ORIGIN` | CORS origin for frontend | `http://localhost:5173` |
 | `CHROMA_PERSIST_DIR` | ChromaDB storage directory | `./chroma_db` |
