@@ -8,6 +8,11 @@ but Chroma Cloud went read-only on 2026-12-07 and stops serving reads on
 If the collection is empty when the store is first opened (fresh disk, a host
 that did not keep build output), it is filled from data/astrology_notes on the
 spot, which takes a few seconds.
+
+Embeddings use the ONNX build of all-MiniLM-L6-v2 that ships with chromadb
+(onnxruntime), not sentence-transformers/torch. The vectors are the same
+(cosine 1.0 on test queries), but the whole app peaks at ~360 MB instead of
+~510 MB, which is what makes it fit a 512 MB free-tier instance.
 """
 
 from __future__ import annotations
@@ -19,10 +24,9 @@ import threading
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-# chromadb, langchain_chroma, langchain_huggingface and langchain_text_splitters
-# pull in torch/sentence-transformers (~7 s locally, minutes on a small cloud
-# CPU). They are imported inside the functions below so the API can import,
-# bind its port and pass the host's health check before they load.
+# chromadb, langchain_chroma and onnxruntime are heavy to import. They are
+# imported inside the functions below so the API can import, bind its port
+# and pass the host's health check before they load.
 if TYPE_CHECKING:
     from langchain_chroma import Chroma
 
@@ -35,6 +39,62 @@ COLLECTION_NAME = "astrology_notes"
 EMBEDDING_MODEL = "all-MiniLM-L6-v2"
 CHUNK_SIZE = 800
 CHUNK_OVERLAP = 100
+# Inside the project so the copy downloaded during the build is still there
+# at runtime (hosts like Render keep only the project folder).
+MODEL_DIR = BACKEND_DIR / ".models" / EMBEDDING_MODEL
+# Fetched from Hugging Face at a pinned revision rather than chromadb's own S3
+# bucket (slow/throttled at times, and Chroma is winding down its cloud).
+HF_REPO = "sentence-transformers/all-MiniLM-L6-v2"
+HF_REVISION = "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
+MODEL_FILES = {
+    "config.json": "config.json",
+    "model.onnx": "onnx/model.onnx",
+    "special_tokens_map.json": "special_tokens_map.json",
+    "tokenizer_config.json": "tokenizer_config.json",
+    "tokenizer.json": "tokenizer.json",
+    "vocab.txt": "vocab.txt",
+}
+
+
+def ensure_model() -> Path:
+    """Download the ONNX model files into MODEL_DIR/onnx if any are missing."""
+    import httpx
+
+    target = MODEL_DIR / "onnx"
+    target.mkdir(parents=True, exist_ok=True)
+    for name, repo_path in MODEL_FILES.items():
+        dest = target / name
+        if dest.exists() and dest.stat().st_size > 0:
+            continue
+        url = f"https://huggingface.co/{HF_REPO}/resolve/{HF_REVISION}/{repo_path}"
+        tmp = dest.with_suffix(dest.suffix + ".part")
+        with httpx.stream("GET", url, follow_redirects=True, timeout=120) as r:
+            r.raise_for_status()
+            with open(tmp, "wb") as f:
+                for chunk in r.iter_bytes(1 << 20):
+                    f.write(chunk)
+        tmp.replace(dest)
+        logger.info("Downloaded %s (%d bytes)", repo_path, dest.stat().st_size)
+    return target
+
+
+class MiniLMEmbeddings:
+    """LangChain Embeddings adapter for chromadb's ONNX all-MiniLM-L6-v2."""
+
+    def __init__(self) -> None:
+        from chromadb.utils.embedding_functions import ONNXMiniLM_L6_V2
+
+        class _LocalONNX(ONNXMiniLM_L6_V2):
+            DOWNLOAD_PATH = MODEL_DIR
+
+        ensure_model()
+        self._fn = _LocalONNX(preferred_providers=["CPUExecutionProvider"])
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return [[float(x) for x in v] for v in self._fn(texts)]
+
+    def embed_query(self, text: str) -> list[float]:
+        return self.embed_documents([text])[0]
 
 
 def persist_dir() -> Path:
@@ -115,13 +175,12 @@ def get_vector_store() -> Chroma:
 def _open_store() -> Chroma:
     import chromadb
     from langchain_chroma import Chroma
-    from langchain_huggingface import HuggingFaceEmbeddings
 
     path = persist_dir()
     store = Chroma(
         client=chromadb.PersistentClient(path=str(path)),
         collection_name=COLLECTION_NAME,
-        embedding_function=HuggingFaceEmbeddings(model_name=EMBEDDING_MODEL),
+        embedding_function=MiniLMEmbeddings(),
     )
     if collection_count(store) == 0:
         n = ingest_into(store)

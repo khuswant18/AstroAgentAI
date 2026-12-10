@@ -49,8 +49,8 @@ async def lifespan(app: FastAPI):
     logger.info("AstroAgent starting up...")
 
     # Load the knowledge base in the background: uvicorn only binds the port
-    # after startup returns, and loading torch + the embedding model can take
-    # minutes on a small cloud CPU, longer than the host's port-scan timeout.
+    # after startup returns, and loading chromadb + the embedding model can take
+    # a long time on a small cloud CPU, longer than the host's port-scan timeout.
     warmup = asyncio.create_task(asyncio.to_thread(_warm_knowledge_base))
 
     # Initialize checkpointer and compile graph

@@ -60,3 +60,6 @@ backend/eval/results/*.csv
 *.flag
 *.db-shm
 *.db-wal
+
+# Embedding model downloaded by ingest.py
+backend/.models/
