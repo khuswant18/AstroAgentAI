@@ -6,14 +6,8 @@ services:
     startCommand: "cd backend && uvicorn api.main:app --host 0.0.0.0 --port $PORT"
     envVars:
       - key: PYTHON_VERSION
-        value: 3.11.0
+        value: 3.11.11
       - key: GROQ_API_KEY
-        sync: false
-      - key: CHROMA_API_KEY
-        sync: false
-      - key: CHROMA_TENANT
-        sync: false
-      - key: CHROMA_DATABASE
         sync: false
       - key: GROQ_MODEL
         value: openai/gpt-oss-120b

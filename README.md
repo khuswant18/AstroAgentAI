@@ -171,7 +171,7 @@ astroagent/
 | `GROQ_FALLBACK_MODEL` | Model used when the primary errors or is rate-limited | `openai/gpt-oss-20b` |
 | `DATABASE_URL` | SQLite connection string | `sqlite+aiosqlite:///./astroagent.db` |
 | `FRONTEND_ORIGIN` | CORS origin for frontend | `http://localhost:5173` |
-| `CHROMA_PERSIST_DIR` | ChromaDB storage directory | `./chroma_db` |
+| `CHROMA_PERSIST_DIR` | Local ChromaDB folder; built by `ingest.py`, or on first use if empty (Chroma Cloud is no longer used: it went read-only on 2026-12-07) | `./chroma_db` |
 | `LOG_LEVEL` | Logging level | `INFO` |
 
 ### Frontend (`.env`)

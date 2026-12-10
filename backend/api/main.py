@@ -1,5 +1,6 @@
 """FastAPI application entry point for AstroAgent."""
 
+import asyncio
 import os
 import logging
 from contextlib import asynccontextmanager
@@ -32,6 +33,7 @@ logger = logging.getLogger("astroagent")
 import aiosqlite
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from agent.graph import build_graph
+from agent.vectorstore import get_vector_store
 import api.routes as routes
 
 @asynccontextmanager
@@ -39,15 +41,12 @@ async def lifespan(app: FastAPI):
     """Application lifespan — connect to ChromaDB and initialize checkpointer."""
     logger.info("AstroAgent starting up...")
 
-    # Verify ChromaDB is accessible (don't ingest — that's ingest.py's job)
-    chroma_dir = os.getenv("CHROMA_PERSIST_DIR", "./chroma_db")
-    if os.path.exists(chroma_dir):
-        logger.info(f"ChromaDB persist directory found: {chroma_dir}")
-    else:
-        logger.warning(
-            f"ChromaDB persist directory not found: {chroma_dir}. "
-            "Run 'python ingest.py' to initialize the knowledge base."
-        )
+    # Open the knowledge base now (filling it if empty) so the first
+    # knowledge question doesn't pay for loading the embedding model.
+    try:
+        await asyncio.to_thread(get_vector_store)
+    except Exception:
+        logger.exception("Knowledge base failed to load; knowledge_lookup will retry on first use")
 
     # Initialize checkpointer and compile graph
     db_url = os.getenv("DATABASE_URL", "sqlite+aiosqlite:///./astroagent.db")
