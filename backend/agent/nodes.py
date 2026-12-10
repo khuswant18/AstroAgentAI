@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from agent.state import AgentState
 from agent.tools import ALL_TOOLS
+from agent.llm import model_name
 
 # ─── System prompt for Aradhana ───────────────────────────────────────────────
 
@@ -113,7 +114,7 @@ Return ONLY the (possibly rewritten) response text, nothing else."""
 def _get_llm(streaming: bool = True) -> ChatGroq:
     """Create a ChatGroq instance."""
     return ChatGroq(
-        model="llama-3.3-70b-versatile",
+        model=model_name(),
         temperature=0.7,
         streaming=streaming,
     )

@@ -29,6 +29,7 @@ from langchain_core.messages import HumanMessage, AIMessage, ToolMessage
 # pyrefly: ignore [missing-import]
 from langchain_groq import ChatGroq
 from agent.graph import build_graph
+from agent.llm import model_name
 
 GOLDEN_SET_PATH = Path(__file__).parent / "golden_set.jsonl"
 RESULTS_DIR = Path(__file__).parent / "results"
@@ -225,7 +226,7 @@ Respond in this exact JSON format:
 }}"""
 
     try:
-        llm = ChatGroq(model="llama-3.3-70b-versatile", temperature=0)
+        llm = ChatGroq(model=model_name(), temperature=0)
         # using invoke instead of bind_tools since we want raw JSON text, or set format to JSON if supported
         result = llm.invoke(judge_prompt)
         text = result.content
